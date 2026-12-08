@@ -92,15 +92,17 @@ def _dominates(left: int | np.ndarray, right: np.ndarray, scores: np.ndarray, bo
     lower_score = scores[left] > scores[right]
     score_equal = scores[left] == scores[right]
 
-    left_lt = np.zeros(len(right), dtype=bool)
+    # Score ties are visited in ascending coordinate order, so the box that
+    # comes first has to be the one allowed to claim the other.
+    right_lt = np.zeros(len(right), dtype=bool)
     still_equal = np.ones(len(right), dtype=bool)
     for col in range(4):
-        col_lt = boxes[left, col] < boxes[right, col]
+        col_lt = boxes[right, col] < boxes[left, col]
         col_eq = boxes[left, col] == boxes[right, col]
-        left_lt |= still_equal & col_lt
+        right_lt |= still_equal & col_lt
         still_equal &= col_eq
 
-    return lower_score | (score_equal & ~left_lt)
+    return lower_score | (score_equal & ~right_lt)
 
 
 def should_stream(boxes: np.ndarray, max_degree: float) -> bool:

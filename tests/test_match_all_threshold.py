@@ -115,7 +115,7 @@ def test_collapses_to_single_keeper(funcs: tuple, match_metric: str) -> None:
 def test_tied_top_score_matches_dense_path(funcs: tuple, match_metric: str) -> None:
     """A tie for the top score is handled exactly as the dense loop handles it.
 
-    Boxes sharing the top score are keepers with nothing merged into them, and
+    The first box in tie-break order absorbs the ones sharing its score, and
     no keeper ever appears inside a merge list.
     """
     f_nms, f_greedy, f_nmm = funcs
@@ -131,6 +131,7 @@ def test_tied_top_score_matches_dense_path(funcs: tuple, match_metric: str) -> N
 
     result = f_nmm(predictions, match_metric, 0.0)
     assert result == nmm_from_matrix(matrix, sorted_idxs, scores, boxes, 0.0)
+    assert list(result) == [_top_index(predictions)]
     for keeper, merged in result.items():
         assert keeper not in merged
 

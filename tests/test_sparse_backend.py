@@ -277,6 +277,27 @@ def test_nmm_never_merges_a_keeper_into_itself(match_metric: str, match_threshol
         _assert_partition(result, n, name)
 
 
+@pytest.mark.parametrize("match_metric", ["IOU", "IOS"])
+@pytest.mark.parametrize("order", [[0, 1, 2], [2, 1, 0], [1, 2, 0]])
+def test_nmm_merges_overlapping_boxes_with_tied_scores(match_metric: str, order: list[int]) -> None:
+    """Boxes that match and share a score end up in one group, whatever order they come in."""
+    # the first two boxes overlap by 80 %, the third one is far away from both
+    predictions = np.array(
+        [[0, 0, 10, 10, 0.9, 0], [2, 0, 12, 10, 0.9, 0], [50, 50, 60, 60, 0.9, 0]], dtype=np.float32
+    )[order]
+    first, second, apart = order.index(0), order.index(1), order.index(2)
+    case = _case(predictions, match_metric, 0.5)
+
+    results = {
+        "dense": nmm_from_matrix(case.matrix, case.sorted_idxs, case.scores, case.boxes, 0.5),
+        "csr": nmm_sparse(case.indptr, case.indices, case.sorted_idxs, case.scores, case.boxes),
+        "streaming": nmm_streaming(case.boxes, case.areas, match_metric, 0.5, case.sorted_idxs, case.scores),
+    }
+
+    for name, result in results.items():
+        assert result == {first: [second], apart: []}, name
+
+
 def test_metric_does_not_warn_on_zero_area_boxes() -> None:
     """Degenerate boxes make the denominator zero; that must not divide by zero."""
     import warnings

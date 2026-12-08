@@ -371,6 +371,21 @@ class TestPostprocessClasses:
         assert len(result) == 1
         assert result[0].bbox.to_xyxy() == [0, 0, 20, 10]
 
+    @pytest.mark.parametrize("postprocess_cls", [NMMPostprocess, GreedyNMMPostprocess])
+    @pytest.mark.parametrize("class_agnostic", [True, False])
+    @pytest.mark.parametrize("reverse", [False, True])
+    def test_merge_postprocess_merges_tied_scores(
+        self, postprocess_cls: type, class_agnostic: bool, reverse: bool
+    ) -> None:
+        """Two matching boxes with the same score are merged, in either input order."""
+        # IoU = 80 / 120
+        preds_data = [make_pred(0, 0, 10, 10, 0.9, 1), make_pred(2, 0, 12, 10, 0.9, 1)]
+        obj_preds = _make_object_predictions(preds_data[::-1] if reverse else preds_data)
+        pp = postprocess_cls(match_threshold=0.5, match_metric="IOU", class_agnostic=class_agnostic)
+        result = pp(obj_preds)
+        assert len(result) == 1
+        assert result[0].bbox.to_xyxy() == [0, 0, 12, 10]
+
     def test_nms_postprocess_single(self) -> None:
         """Test NMSPostprocess with single prediction."""
         obj_preds = _make_object_predictions([make_pred(0, 0, 10, 10, 0.9, 1)])
